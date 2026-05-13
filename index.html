@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Temiz 3B Elektrik Alan</title>
+
+  <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+</head>
+
+<body style="margin:0; overflow:hidden;">
+
+<a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;">
+
+  <a-marker preset="hiro">
+
+    <a-sphere position="-1 0 0" radius="0.12" color="red"></a-sphere>
+    <a-sphere position="1 0 0" radius="0.12" color="red"></a-sphere>
+
+    <a-entity id="field"></a-entity>
+
+  </a-marker>
+
+  <a-entity camera></a-entity>
+</a-scene>
+
+<script>
+
+const field = document.querySelector("#field");
+
+const charges = [
+  {x:-1, y:0, z:0, q:1},
+  {x: 1, y:0, z:0, q:1}
+];
+
+function E(x,y,z){
+
+  let Ex=0,Ey=0,Ez=0;
+
+  charges.forEach(c=>{
+    let dx=x-c.x, dy=y-c.y, dz=z-c.z;
+    let r=Math.sqrt(dx*dx+dy*dy+dz*dz)+0.01;
+
+    Ex += c.q*dx/(r*r*r);
+    Ey += c.q*dy/(r*r*r);
+    Ez += c.q*dz/(r*r*r);
+  });
+
+  return {Ex,Ey,Ez};
+}
+
+
+// 🔥 OK YÖNÜ = GERÇEK 3B LOOKAT
+function createArrow(x,y,z,dx,dy,dz){
+
+  let arrow = document.createElement("a-cone");
+
+  arrow.setAttribute("color","white");
+  arrow.setAttribute("radius-bottom","0.02");
+  arrow.setAttribute("height","0.05");
+  arrow.setAttribute("position",`${x} ${y} ${z}`);
+
+  // yön vektörü normalize
+  let len = Math.sqrt(dx*dx+dy*dy+dz*dz);
+
+  let vx = dx/len;
+  let vy = dy/len;
+  let vz = dz/len;
+
+  // basit yönlendirme (look direction hissi)
+  let yaw = Math.atan2(vx, vz) * 180/Math.PI;
+  let pitch = -Math.asin(vy) * 180/Math.PI;
+
+  arrow.setAttribute("rotation", `${pitch} ${yaw} 0`);
+
+  field.appendChild(arrow);
+}
+
+
+
+function createLine(x0,y0,z0){
+
+  let x=x0,y=y0,z=z0;
+
+  for(let i=0;i<70;i++){
+
+    let f = E(x,y,z);
+
+    let mag = Math.sqrt(f.Ex*f.Ex + f.Ey*f.Ey + f.Ez*f.Ez);
+    if(mag < 0.01) break;
+
+    let dx=f.Ex/mag*0.05;
+    let dy=f.Ey/mag*0.05;
+    let dz=f.Ez/mag*0.05;
+
+    let nx=x+dx, ny=y+dy, nz=z+dz;
+
+
+    // çizgi
+    let line=document.createElement("a-entity");
+    line.setAttribute("line",{
+      start:`${x} ${y} ${z}`,
+      end:`${nx} ${ny} ${nz}`,
+      color:"white"
+    });
+    field.appendChild(line);
+
+
+    // ok (3B yön doğru)
+    if(i%12===0){
+      createArrow(nx,ny,nz,dx,dy,dz);
+    }
+
+    x=nx;y=ny;z=nz;
+  }
+}
+
+
+// 🔥 DAHA AZ VE DAHA TEMİZ BAŞLANGIÇ
+for(let t=0;t<360;t+=60){
+  for(let p=-60;p<=60;p+=60){
+
+    let th=t*Math.PI/180;
+    let ph=p*Math.PI/180;
+
+    let r=0.18;
+
+    let x=r*Math.cos(ph)*Math.cos(th);
+    let y=r*Math.sin(ph);
+    let z=r*Math.cos(ph)*Math.sin(th);
+
+    createLine(-1+x,y,z);
+    createLine( 1+x,y,z);
+  }
+}
+
+</script>
+
+</body>
+</html>
